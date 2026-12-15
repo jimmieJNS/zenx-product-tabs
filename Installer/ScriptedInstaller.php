@@ -16,6 +16,9 @@ class ScriptedInstaller extends ScriptedInstallBase
         $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES . " (profile_id, page_key)
             SELECT DISTINCT profile_id, 'toolsJnsProductTabs' FROM " . TABLE_ADMIN_PAGES_TO_PROFILES . "
             WHERE page_key IN ('toolsJnsTemplateSettings', 'toolsJnsProductVideos', 'categoriesProductListing', 'product')");
+        // Superuser always gets the page, even on a store with none of the above.
+        $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES
+            . " (profile_id, page_key) VALUES (1, 'toolsJnsProductTabs')");
         parent::executeInstall();
     }
 

@@ -7,10 +7,29 @@ class JnsProductTabsManager
     public const MAX_FILES = 10;
     public const MAX_PDF_BYTES = 52428800; // 50 MB
 
+
+    /** On a DB_PREFIX store, adopt an unprefixed table left by a pre-fix build. */
+    private static function adoptLegacyTables(array $names): void
+    {
+        global $db;
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        if ($prefix === '') return;
+        foreach ($names as $name) {
+            $like = str_replace('_', '\\_', $name);
+            $prefixed = $db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', $prefix . $name) . "'");
+            if (!$prefixed->EOF) continue;
+            $legacy = $db->Execute("SHOW TABLES LIKE '" . $like . "'");
+            if (!$legacy->EOF) {
+                $db->Execute("RENAME TABLE `" . $name . "` TO `" . $prefix . $name . "`");
+            }
+        }
+    }
+
     public static function ensureSchema(): void
     {
         global $db;
-        $db->Execute("CREATE TABLE IF NOT EXISTS jns_product_documents (
+        self::adoptLegacyTables(['jns_product_documents','jns_product_specifications']);
+        $db->Execute("CREATE TABLE IF NOT EXISTS " . DB_PREFIX . "jns_product_documents (
             id INT NOT NULL AUTO_INCREMENT,
             products_id INT NOT NULL,
             title VARCHAR(255) NOT NULL DEFAULT '',
@@ -25,7 +44,7 @@ class JnsProductTabsManager
             PRIMARY KEY (id),
             KEY idx_jns_docs_product (products_id, status, sort_order, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $db->Execute("CREATE TABLE IF NOT EXISTS jns_product_specifications (
+        $db->Execute("CREATE TABLE IF NOT EXISTS " . DB_PREFIX . "jns_product_specifications (
             id INT NOT NULL AUTO_INCREMENT,
             products_id INT NOT NULL,
             spec_name VARCHAR(255) NOT NULL DEFAULT '',
@@ -51,7 +70,7 @@ class JnsProductTabsManager
         global $db;
         self::ensureSchema();
         $rows = [];
-        $r = $db->Execute("SELECT * FROM jns_product_documents WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
+        $r = $db->Execute("SELECT * FROM " . DB_PREFIX . "jns_product_documents WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
         while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
         return $rows;
     }
@@ -60,7 +79,7 @@ class JnsProductTabsManager
     {
         global $db;
         self::ensureSchema();
-        $r = $db->Execute("SELECT * FROM jns_product_documents WHERE id=" . $id . " AND products_id=" . $productsId . " LIMIT 1");
+        $r = $db->Execute("SELECT * FROM " . DB_PREFIX . "jns_product_documents WHERE id=" . $id . " AND products_id=" . $productsId . " LIMIT 1");
         return $r->EOF ? null : $r->fields;
     }
 
@@ -68,9 +87,15 @@ class JnsProductTabsManager
     public static function legacyDocuments(int $productsId): array
     {
         global $db;
-        if ($db->Execute("SHOW TABLES LIKE 'product_extra_fields'")->RecordCount() === 0) return [];
+        $legacyTable = (defined('DB_PREFIX') ? DB_PREFIX : '') . 'product_extra_fields';
+        if ($db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', $legacyTable) . "'")->RecordCount() === 0) return [];
+        $cols = [];
+        $cq = $db->Execute("SHOW COLUMNS FROM " . $legacyTable);
+        while (!$cq->EOF) { $cols[] = $cq->fields['Field']; $cq->MoveNext(); }
+        $needed = ['products_id','file_1','file_2','file_3','file_4','file_1_title','file_2_title','file_3_title','file_4_title'];
+        if (array_diff($needed, $cols) !== []) return [];
         $r = $db->Execute("SELECT file_1, file_2, file_3, file_4, file_1_title, file_2_title, file_3_title, file_4_title
-            FROM product_extra_fields WHERE products_id=" . $productsId . " LIMIT 1");
+            FROM " . $legacyTable . " WHERE products_id=" . $productsId . " LIMIT 1");
         if ($r->EOF) return [];
         $out = [];
         for ($i = 1; $i <= 4; $i++) {
@@ -95,7 +120,7 @@ class JnsProductTabsManager
         global $db;
         self::ensureSchema();
         $rows = [];
-        $r = $db->Execute("SELECT * FROM jns_product_specifications WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
+        $r = $db->Execute("SELECT * FROM " . DB_PREFIX . "jns_product_specifications WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
         while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
         return $rows;
     }
@@ -103,7 +128,8 @@ class JnsProductTabsManager
     private static function nextSort(string $table, int $productsId): int
     {
         global $db;
-        $r = $db->Execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM $table WHERE products_id=" . $productsId);
+        if (!in_array($table, ['jns_product_documents', 'jns_product_specifications'], true)) return 0;
+        $r = $db->Execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM " . DB_PREFIX . $table . " WHERE products_id=" . $productsId);
         return $r->EOF ? 0 : (int)$r->fields['n'];
     }
 
@@ -159,7 +185,7 @@ class JnsProductTabsManager
             $title = trim(str_replace(['_', '-'], ' ', pathinfo($valid['name'], PATHINFO_FILENAME)));
         }
         try {
-            zen_db_perform('jns_product_documents', [
+            zen_db_perform(DB_PREFIX . 'jns_product_documents', [
                 'products_id' => $productsId,
                 'title' => mb_substr(trim($title), 0, 255),
                 'file_path' => $relative,
@@ -181,7 +207,7 @@ class JnsProductTabsManager
     public static function updateDocument(int $productsId, int $id, string $title, int $sortOrder, bool $status): void
     {
         self::ensureSchema();
-        zen_db_perform('jns_product_documents', [
+        zen_db_perform(DB_PREFIX . 'jns_product_documents', [
             'title' => mb_substr(trim($title), 0, 255),
             'sort_order' => $sortOrder,
             'status' => $status ? 1 : 0,
@@ -194,10 +220,10 @@ class JnsProductTabsManager
         global $db;
         $row = self::document($productsId, $id);
         if (!$row) throw new RuntimeException('PDF not found.');
-        $db->Execute("DELETE FROM jns_product_documents WHERE id=" . $id . " AND products_id=" . $productsId);
+        $db->Execute("DELETE FROM " . DB_PREFIX . "jns_product_documents WHERE id=" . $id . " AND products_id=" . $productsId);
         $relative = ltrim((string)$row['file_path'], '/');
         if (preg_match('#^product_documents/\d+/[A-Za-z0-9._-]+\.pdf$#i', $relative)) {
-            $r = $db->Execute("SELECT COUNT(*) AS total FROM jns_product_documents WHERE file_path='" . zen_db_input($relative) . "'");
+            $r = $db->Execute("SELECT COUNT(*) AS total FROM " . DB_PREFIX . "jns_product_documents WHERE file_path='" . zen_db_input($relative) . "'");
             if ($r->EOF || (int)$r->fields['total'] === 0) {
                 $path = DIR_FS_CATALOG . $relative;
                 if (is_file($path)) @unlink($path);
@@ -212,7 +238,7 @@ class JnsProductTabsManager
         $name = mb_substr(trim($name), 0, 255);
         $value = trim($value);
         if ($name === '' || $value === '') throw new RuntimeException('Enter both a specification name and value.');
-        zen_db_perform('jns_product_specifications', [
+        zen_db_perform(DB_PREFIX . 'jns_product_specifications', [
             'products_id' => $productsId,
             'spec_name' => $name,
             'spec_value' => mb_substr($value, 0, 5000),
@@ -229,7 +255,7 @@ class JnsProductTabsManager
         $name = mb_substr(trim($name), 0, 255);
         $value = trim($value);
         if ($name === '' || $value === '') throw new RuntimeException('Enter both a specification name and value.');
-        zen_db_perform('jns_product_specifications', [
+        zen_db_perform(DB_PREFIX . 'jns_product_specifications', [
             'spec_name' => $name,
             'spec_value' => mb_substr($value, 0, 5000),
             'sort_order' => $sortOrder,
@@ -241,7 +267,7 @@ class JnsProductTabsManager
     {
         global $db;
         self::ensureSchema();
-        $db->Execute("DELETE FROM jns_product_specifications WHERE id=" . $id . " AND products_id=" . $productsId);
+        $db->Execute("DELETE FROM " . DB_PREFIX . "jns_product_specifications WHERE id=" . $id . " AND products_id=" . $productsId);
     }
 
     /** Bulk add: one "Name: Value" (or Name = Value / tab) per line. Returns count. */
