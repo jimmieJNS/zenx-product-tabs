@@ -2,7 +2,7 @@
 /** Adds the Product Resources & Specifications manager to the admin product edit page. */
 if (!defined('IS_ADMIN_FLAG')) { die('Illegal Access'); }
 
-class zcObserverJnsProductTabs extends base
+class zcObserverZenxProductTabs extends base
 {
     public function __construct()
     {
@@ -12,14 +12,14 @@ class zcObserverJnsProductTabs extends base
     public function update(&$class, $eventID, $pInfo, &$extraProductInputs)
     {
         if ($eventID !== 'NOTIFY_ADMIN_PRODUCT_COLLECT_INFO_EXTRA_INPUTS') return;
-        require_once dirname(__DIR__) . '/JnsProductTabsManager.php';
+        require_once dirname(__DIR__) . '/ZenxProductTabsManager.php';
         $productsId = isset($pInfo->products_id) ? (int)$pInfo->products_id : 0;
         $extraProductInputs[] = [
             'label' => [
                 'text' => 'Product Resources & Specifications:',
-                'field_name' => 'jnsPdfFiles',
+                'field_name' => 'zenxPdfFiles',
             ],
-            'input' => JnsProductTabsManager::renderPanel($productsId),
+            'input' => ZenxProductTabsManager::renderPanel($productsId),
         ];
     }
 }

@@ -2,34 +2,15 @@
 /** zenX Product Tabs: PDFs + structured specifications admin helpers. */
 if (!defined('IS_ADMIN_FLAG')) { die('Illegal Access'); }
 
-class JnsProductTabsManager
+class ZenxProductTabsManager
 {
     public const MAX_FILES = 10;
     public const MAX_PDF_BYTES = 52428800; // 50 MB
 
-
-    /** On a DB_PREFIX store, adopt an unprefixed table left by a pre-fix build. */
-    private static function adoptLegacyTables(array $names): void
-    {
-        global $db;
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        if ($prefix === '') return;
-        foreach ($names as $name) {
-            $like = str_replace('_', '\\_', $name);
-            $prefixed = $db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', $prefix . $name) . "'");
-            if (!$prefixed->EOF) continue;
-            $legacy = $db->Execute("SHOW TABLES LIKE '" . $like . "'");
-            if (!$legacy->EOF) {
-                $db->Execute("RENAME TABLE `" . $name . "` TO `" . $prefix . $name . "`");
-            }
-        }
-    }
-
     public static function ensureSchema(): void
     {
         global $db;
-        self::adoptLegacyTables(['jns_product_documents','jns_product_specifications']);
-        $db->Execute("CREATE TABLE IF NOT EXISTS " . DB_PREFIX . "jns_product_documents (
+        $db->Execute("CREATE TABLE IF NOT EXISTS zenx_product_documents (
             id INT NOT NULL AUTO_INCREMENT,
             products_id INT NOT NULL,
             title VARCHAR(255) NOT NULL DEFAULT '',
@@ -42,9 +23,9 @@ class JnsProductTabsManager
             date_added DATETIME NULL,
             last_modified DATETIME NULL,
             PRIMARY KEY (id),
-            KEY idx_jns_docs_product (products_id, status, sort_order, id)
+            KEY idx_zenx_docs_product (products_id, status, sort_order, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $db->Execute("CREATE TABLE IF NOT EXISTS " . DB_PREFIX . "jns_product_specifications (
+        $db->Execute("CREATE TABLE IF NOT EXISTS zenx_product_specifications (
             id INT NOT NULL AUTO_INCREMENT,
             products_id INT NOT NULL,
             spec_name VARCHAR(255) NOT NULL DEFAULT '',
@@ -53,7 +34,7 @@ class JnsProductTabsManager
             date_added DATETIME NULL,
             last_modified DATETIME NULL,
             PRIMARY KEY (id),
-            KEY idx_jns_specs_product (products_id, sort_order, id)
+            KEY idx_zenx_specs_product (products_id, sort_order, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
 
@@ -70,7 +51,7 @@ class JnsProductTabsManager
         global $db;
         self::ensureSchema();
         $rows = [];
-        $r = $db->Execute("SELECT * FROM " . DB_PREFIX . "jns_product_documents WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
+        $r = $db->Execute("SELECT * FROM zenx_product_documents WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
         while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
         return $rows;
     }
@@ -79,7 +60,7 @@ class JnsProductTabsManager
     {
         global $db;
         self::ensureSchema();
-        $r = $db->Execute("SELECT * FROM " . DB_PREFIX . "jns_product_documents WHERE id=" . $id . " AND products_id=" . $productsId . " LIMIT 1");
+        $r = $db->Execute("SELECT * FROM zenx_product_documents WHERE id=" . $id . " AND products_id=" . $productsId . " LIMIT 1");
         return $r->EOF ? null : $r->fields;
     }
 
@@ -87,15 +68,9 @@ class JnsProductTabsManager
     public static function legacyDocuments(int $productsId): array
     {
         global $db;
-        $legacyTable = (defined('DB_PREFIX') ? DB_PREFIX : '') . 'product_extra_fields';
-        if ($db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', $legacyTable) . "'")->RecordCount() === 0) return [];
-        $cols = [];
-        $cq = $db->Execute("SHOW COLUMNS FROM " . $legacyTable);
-        while (!$cq->EOF) { $cols[] = $cq->fields['Field']; $cq->MoveNext(); }
-        $needed = ['products_id','file_1','file_2','file_3','file_4','file_1_title','file_2_title','file_3_title','file_4_title'];
-        if (array_diff($needed, $cols) !== []) return [];
+        if ($db->Execute("SHOW TABLES LIKE 'product_extra_fields'")->RecordCount() === 0) return [];
         $r = $db->Execute("SELECT file_1, file_2, file_3, file_4, file_1_title, file_2_title, file_3_title, file_4_title
-            FROM " . $legacyTable . " WHERE products_id=" . $productsId . " LIMIT 1");
+            FROM product_extra_fields WHERE products_id=" . $productsId . " LIMIT 1");
         if ($r->EOF) return [];
         $out = [];
         for ($i = 1; $i <= 4; $i++) {
@@ -108,8 +83,8 @@ class JnsProductTabsManager
                 'slot' => $i,
                 'title' => $title,
                 'file' => basename($file),
-                'url' => DIR_WS_CATALOG . 'product_extra_files/' . rawurlencode(basename($file)),
-                'exists' => is_file(DIR_FS_CATALOG . 'product_extra_files/' . basename($file)),
+                'url' => DIR_WS_CATALOG . 'product_documents/' . rawurlencode(basename($file)),
+                'exists' => is_file(DIR_FS_CATALOG . 'product_documents/' . basename($file)),
             ];
         }
         return $out;
@@ -120,7 +95,7 @@ class JnsProductTabsManager
         global $db;
         self::ensureSchema();
         $rows = [];
-        $r = $db->Execute("SELECT * FROM " . DB_PREFIX . "jns_product_specifications WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
+        $r = $db->Execute("SELECT * FROM zenx_product_specifications WHERE products_id=" . $productsId . " ORDER BY sort_order, id");
         while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
         return $rows;
     }
@@ -128,8 +103,7 @@ class JnsProductTabsManager
     private static function nextSort(string $table, int $productsId): int
     {
         global $db;
-        if (!in_array($table, ['jns_product_documents', 'jns_product_specifications'], true)) return 0;
-        $r = $db->Execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM " . DB_PREFIX . $table . " WHERE products_id=" . $productsId);
+        $r = $db->Execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM $table WHERE products_id=" . $productsId);
         return $r->EOF ? 0 : (int)$r->fields['n'];
     }
 
@@ -185,12 +159,12 @@ class JnsProductTabsManager
             $title = trim(str_replace(['_', '-'], ' ', pathinfo($valid['name'], PATHINFO_FILENAME)));
         }
         try {
-            zen_db_perform(DB_PREFIX . 'jns_product_documents', [
+            zen_db_perform('zenx_product_documents', [
                 'products_id' => $productsId,
                 'title' => mb_substr(trim($title), 0, 255),
                 'file_path' => $relative,
                 'original_filename' => mb_substr($valid['name'], 0, 255),
-                'sort_order' => self::nextSort('jns_product_documents', $productsId),
+                'sort_order' => self::nextSort('zenx_product_documents', $productsId),
                 'status' => 1,
                 'file_size' => $valid['size'],
                 'mime_type' => $valid['mime'],
@@ -207,7 +181,7 @@ class JnsProductTabsManager
     public static function updateDocument(int $productsId, int $id, string $title, int $sortOrder, bool $status): void
     {
         self::ensureSchema();
-        zen_db_perform(DB_PREFIX . 'jns_product_documents', [
+        zen_db_perform('zenx_product_documents', [
             'title' => mb_substr(trim($title), 0, 255),
             'sort_order' => $sortOrder,
             'status' => $status ? 1 : 0,
@@ -220,10 +194,10 @@ class JnsProductTabsManager
         global $db;
         $row = self::document($productsId, $id);
         if (!$row) throw new RuntimeException('PDF not found.');
-        $db->Execute("DELETE FROM " . DB_PREFIX . "jns_product_documents WHERE id=" . $id . " AND products_id=" . $productsId);
+        $db->Execute("DELETE FROM zenx_product_documents WHERE id=" . $id . " AND products_id=" . $productsId);
         $relative = ltrim((string)$row['file_path'], '/');
         if (preg_match('#^product_documents/\d+/[A-Za-z0-9._-]+\.pdf$#i', $relative)) {
-            $r = $db->Execute("SELECT COUNT(*) AS total FROM " . DB_PREFIX . "jns_product_documents WHERE file_path='" . zen_db_input($relative) . "'");
+            $r = $db->Execute("SELECT COUNT(*) AS total FROM zenx_product_documents WHERE file_path='" . zen_db_input($relative) . "'");
             if ($r->EOF || (int)$r->fields['total'] === 0) {
                 $path = DIR_FS_CATALOG . $relative;
                 if (is_file($path)) @unlink($path);
@@ -238,11 +212,11 @@ class JnsProductTabsManager
         $name = mb_substr(trim($name), 0, 255);
         $value = trim($value);
         if ($name === '' || $value === '') throw new RuntimeException('Enter both a specification name and value.');
-        zen_db_perform(DB_PREFIX . 'jns_product_specifications', [
+        zen_db_perform('zenx_product_specifications', [
             'products_id' => $productsId,
             'spec_name' => $name,
             'spec_value' => mb_substr($value, 0, 5000),
-            'sort_order' => $sortOrder ?? self::nextSort('jns_product_specifications', $productsId),
+            'sort_order' => $sortOrder ?? self::nextSort('zenx_product_specifications', $productsId),
             'date_added' => 'now()',
             'last_modified' => 'now()',
         ]);
@@ -255,7 +229,7 @@ class JnsProductTabsManager
         $name = mb_substr(trim($name), 0, 255);
         $value = trim($value);
         if ($name === '' || $value === '') throw new RuntimeException('Enter both a specification name and value.');
-        zen_db_perform(DB_PREFIX . 'jns_product_specifications', [
+        zen_db_perform('zenx_product_specifications', [
             'spec_name' => $name,
             'spec_value' => mb_substr($value, 0, 5000),
             'sort_order' => $sortOrder,
@@ -267,7 +241,7 @@ class JnsProductTabsManager
     {
         global $db;
         self::ensureSchema();
-        $db->Execute("DELETE FROM " . DB_PREFIX . "jns_product_specifications WHERE id=" . $id . " AND products_id=" . $productsId);
+        $db->Execute("DELETE FROM zenx_product_specifications WHERE id=" . $id . " AND products_id=" . $productsId);
     }
 
     /** Bulk add: one "Name: Value" (or Name = Value / tab) per line. Returns count. */
@@ -299,30 +273,30 @@ class JnsProductTabsManager
     public static function renderPanel(int $productsId): string
     {
         $token = self::e($_SESSION['securityToken'] ?? '');
-        $html = '<div id="jnsProductTabs" class="well" data-products-id="' . $productsId . '" data-security-token="' . $token . '">';
+        $html = '<div id="zenxProductTabs" class="well" data-products-id="' . $productsId . '" data-security-token="' . $token . '">';
         $html .= '<h4 style="margin-top:0">Product Resources &amp; Specifications</h4>';
         $html .= '<p class="help-block">These appear in the Product Resources and Specifications tabs on the product page. Changes here save immediately; you do not need to save the whole product. Existing legacy PDFs (file 1–4) are listed read-only below and keep showing in the Product Resources tab.</p>';
-        $html .= '<div class="jns-tabs-message" role="status" aria-live="polite"></div>';
+        $html .= '<div class="zenx-tabs-message" role="status" aria-live="polite"></div>';
         if ($productsId <= 0) {
             $html .= '<p class="alert alert-info">Save this new product first, then reopen it to add product resources and specifications.</p></div>';
             return $html;
         }
-        $html .= '<div class="jns-tabs-lists">' . self::renderLists($productsId) . '</div>';
+        $html .= '<div class="zenx-tabs-lists">' . self::renderLists($productsId) . '</div>';
         $html .= '<hr><h5>Upload PDFs</h5>';
-        $html .= '<div class="form-group"><label for="jnsPdfFiles">PDF files (up to ' . self::MAX_FILES . ' at a time, 50 MB each)</label>';
-        $html .= '<input id="jnsPdfFiles" class="form-control" type="file" name="jns_pdf_files[]" accept="application/pdf,.pdf" multiple></div>';
-        $html .= '<div class="form-group"><label for="jnsPdfTitle">Title for uploaded PDF(s) <span class="text-muted">(optional; file name is used if blank)</span></label>';
-        $html .= '<input id="jnsPdfTitle" class="form-control" type="text" maxlength="255" placeholder="e.g. Installation Guide"></div>';
-        $html .= '<button type="button" class="btn btn-primary jns-pdf-upload">Upload selected PDFs</button>';
+        $html .= '<div class="form-group"><label for="zenxPdfFiles">PDF files (up to ' . self::MAX_FILES . ' at a time, 50 MB each)</label>';
+        $html .= '<input id="zenxPdfFiles" class="form-control" type="file" name="zenx_pdf_files[]" accept="application/pdf,.pdf" multiple></div>';
+        $html .= '<div class="form-group"><label for="zenxPdfTitle">Title for uploaded PDF(s) <span class="text-muted">(optional; file name is used if blank)</span></label>';
+        $html .= '<input id="zenxPdfTitle" class="form-control" type="text" maxlength="255" placeholder="e.g. Installation Guide"></div>';
+        $html .= '<button type="button" class="btn btn-primary zenx-pdf-upload">Upload selected PDFs</button>';
         $html .= '<hr><h5>Add specification</h5>';
-        $html .= '<div class="row"><div class="col-sm-4"><div class="form-group"><label for="jnsSpecName">Name</label>';
-        $html .= '<input id="jnsSpecName" class="form-control" type="text" maxlength="255" placeholder="e.g. Thickness"></div></div>';
-        $html .= '<div class="col-sm-8"><div class="form-group"><label for="jnsSpecValue">Value</label>';
-        $html .= '<input id="jnsSpecValue" class="form-control" type="text" maxlength="5000" placeholder="e.g. 5.5 mm"></div></div></div>';
-        $html .= '<button type="button" class="btn btn-default jns-spec-add">Add specification</button>';
-        $html .= '<div class="form-group" style="margin-top:1rem"><label for="jnsSpecBulk">Or paste several at once <span class="text-muted">(one "Name: Value" per line)</span></label>';
-        $html .= '<textarea id="jnsSpecBulk" class="form-control" rows="5" placeholder="Thickness: 5.5 mm&#10;Wear Layer: 20 mil&#10;Warranty: Lifetime residential"></textarea></div>';
-        $html .= '<button type="button" class="btn btn-default jns-spec-bulk">Add pasted specifications</button>';
+        $html .= '<div class="row"><div class="col-sm-4"><div class="form-group"><label for="zenxSpecName">Name</label>';
+        $html .= '<input id="zenxSpecName" class="form-control" type="text" maxlength="255" placeholder="e.g. Thickness"></div></div>';
+        $html .= '<div class="col-sm-8"><div class="form-group"><label for="zenxSpecValue">Value</label>';
+        $html .= '<input id="zenxSpecValue" class="form-control" type="text" maxlength="5000" placeholder="e.g. 5.5 mm"></div></div></div>';
+        $html .= '<button type="button" class="btn btn-default zenx-spec-add">Add specification</button>';
+        $html .= '<div class="form-group" style="margin-top:1rem"><label for="zenxSpecBulk">Or paste several at once <span class="text-muted">(one "Name: Value" per line)</span></label>';
+        $html .= '<textarea id="zenxSpecBulk" class="form-control" rows="5" placeholder="Thickness: 5.5 mm&#10;Wear Layer: 20 mil&#10;Warranty: Lifetime residential"></textarea></div>';
+        $html .= '<button type="button" class="btn btn-default zenx-spec-bulk">Add pasted specifications</button>';
         $html .= '</div>';
         $html .= self::renderScript();
         return $html;
@@ -346,15 +320,15 @@ class JnsProductTabsManager
             foreach ($docs as $row) {
                 $id = (int)$row['id'];
                 $html .= '<tr data-doc-id="' . $id . '">';
-                $html .= '<td><input class="form-control jns-doc-title" type="text" maxlength="255" value="' . self::e($row['title']) . '"></td>';
+                $html .= '<td><input class="form-control zenx-doc-title" type="text" maxlength="255" value="' . self::e($row['title']) . '"></td>';
                 $html .= '<td><a href="' . self::e(self::documentUrl($row)) . '" target="_blank" rel="noopener">View PDF</a>';
                 if (!empty($row['original_filename'])) $html .= '<br><span class="small text-muted">' . self::e($row['original_filename']) . '</span>';
                 if (!empty($row['file_size'])) $html .= '<br><span class="small text-muted">' . number_format((int)$row['file_size'] / 1048576, 2) . ' MB</span>';
                 $html .= '</td>';
-                $html .= '<td><input class="form-control jns-doc-sort" type="number" step="1" value="' . (int)$row['sort_order'] . '"></td>';
-                $html .= '<td><label><input class="jns-doc-status" type="checkbox" value="1"' . ((int)$row['status'] ? ' checked' : '') . '> Show</label></td>';
-                $html .= '<td><button type="button" class="btn btn-xs btn-primary jns-doc-save">Save</button> ';
-                $html .= '<button type="button" class="btn btn-xs btn-danger jns-doc-delete">Delete</button></td></tr>';
+                $html .= '<td><input class="form-control zenx-doc-sort" type="number" step="1" value="' . (int)$row['sort_order'] . '"></td>';
+                $html .= '<td><label><input class="zenx-doc-status" type="checkbox" value="1"' . ((int)$row['status'] ? ' checked' : '') . '> Show</label></td>';
+                $html .= '<td><button type="button" class="btn btn-xs btn-primary zenx-doc-save">Save</button> ';
+                $html .= '<button type="button" class="btn btn-xs btn-danger zenx-doc-delete">Delete</button></td></tr>';
             }
             $html .= '</tbody></table></div>';
         }
@@ -368,11 +342,11 @@ class JnsProductTabsManager
             foreach ($specs as $row) {
                 $id = (int)$row['id'];
                 $html .= '<tr data-spec-id="' . $id . '">';
-                $html .= '<td><input class="form-control jns-spec-name" type="text" maxlength="255" value="' . self::e($row['spec_name']) . '"></td>';
-                $html .= '<td><input class="form-control jns-spec-value" type="text" maxlength="5000" value="' . self::e($row['spec_value']) . '"></td>';
-                $html .= '<td><input class="form-control jns-spec-sort" type="number" step="1" value="' . (int)$row['sort_order'] . '"></td>';
-                $html .= '<td><button type="button" class="btn btn-xs btn-primary jns-spec-save">Save</button> ';
-                $html .= '<button type="button" class="btn btn-xs btn-danger jns-spec-delete">Delete</button></td></tr>';
+                $html .= '<td><input class="form-control zenx-spec-name" type="text" maxlength="255" value="' . self::e($row['spec_name']) . '"></td>';
+                $html .= '<td><input class="form-control zenx-spec-value" type="text" maxlength="5000" value="' . self::e($row['spec_value']) . '"></td>';
+                $html .= '<td><input class="form-control zenx-spec-sort" type="number" step="1" value="' . (int)$row['sort_order'] . '"></td>';
+                $html .= '<td><button type="button" class="btn btn-xs btn-primary zenx-spec-save">Save</button> ';
+                $html .= '<button type="button" class="btn btn-xs btn-danger zenx-spec-delete">Delete</button></td></tr>';
             }
             $html .= '</tbody></table></div>';
         }
@@ -384,11 +358,11 @@ class JnsProductTabsManager
         return <<<'HTML'
 <script>
 (function () {
-  var root = document.getElementById('jnsProductTabs');
+  var root = document.getElementById('zenxProductTabs');
   if (!root || root.dataset.bound) return;
   root.dataset.bound = '1';
-  var endpoint = 'index.php?cmd=jns_product_tabs';
-  var message = root.querySelector('.jns-tabs-message');
+  var endpoint = 'index.php?cmd=zenx_product_tabs';
+  var message = root.querySelector('.zenx-tabs-message');
   function esc(text) {
     return String(text).replace(/[&<>"']/g, function (c) {
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c];
@@ -405,7 +379,7 @@ class JnsProductTabsManager
       .then(function (response) { return response.json(); })
       .then(function (data) {
         if (!data.success) throw new Error(data.message || 'Update failed.');
-        if (data.list_html) root.querySelector('.jns-tabs-lists').innerHTML = data.list_html;
+        if (data.list_html) root.querySelector('.zenx-tabs-lists').innerHTML = data.list_html;
         show(data.message || 'Saved.', true);
         return data;
       })
@@ -416,52 +390,52 @@ class JnsProductTabsManager
     var button = event.target.closest('button');
     if (!button || !root.contains(button)) return;
     var form = new FormData();
-    if (button.classList.contains('jns-pdf-upload')) {
-      var files = root.querySelector('#jnsPdfFiles').files;
+    if (button.classList.contains('zenx-pdf-upload')) {
+      var files = root.querySelector('#zenxPdfFiles').files;
       if (!files.length) { show('Choose at least one PDF file.', false); return; }
       form.append('action', 'upload_docs');
       Array.prototype.forEach.call(files, function (file) { form.append('pdf_files[]', file); });
-      form.append('title', root.querySelector('#jnsPdfTitle').value);
+      form.append('title', root.querySelector('#zenxPdfTitle').value);
       send(form, button).then(function () {
-        root.querySelector('#jnsPdfFiles').value = '';
-        root.querySelector('#jnsPdfTitle').value = '';
+        root.querySelector('#zenxPdfFiles').value = '';
+        root.querySelector('#zenxPdfTitle').value = '';
       });
-    } else if (button.classList.contains('jns-doc-save') || button.classList.contains('jns-doc-delete')) {
+    } else if (button.classList.contains('zenx-doc-save') || button.classList.contains('zenx-doc-delete')) {
       var docRow = button.closest('[data-doc-id]');
       form.append('doc_id', docRow.dataset.docId);
-      if (button.classList.contains('jns-doc-delete')) {
+      if (button.classList.contains('zenx-doc-delete')) {
         if (!window.confirm('Delete this PDF?')) return;
         form.append('action', 'delete_doc');
       } else {
         form.append('action', 'update_doc');
-        form.append('title', docRow.querySelector('.jns-doc-title').value);
-        form.append('sort_order', docRow.querySelector('.jns-doc-sort').value);
-        form.append('status', docRow.querySelector('.jns-doc-status').checked ? '1' : '0');
+        form.append('title', docRow.querySelector('.zenx-doc-title').value);
+        form.append('sort_order', docRow.querySelector('.zenx-doc-sort').value);
+        form.append('status', docRow.querySelector('.zenx-doc-status').checked ? '1' : '0');
       }
       send(form, button);
-    } else if (button.classList.contains('jns-spec-add')) {
+    } else if (button.classList.contains('zenx-spec-add')) {
       form.append('action', 'add_spec');
-      form.append('spec_name', root.querySelector('#jnsSpecName').value);
-      form.append('spec_value', root.querySelector('#jnsSpecValue').value);
+      form.append('spec_name', root.querySelector('#zenxSpecName').value);
+      form.append('spec_value', root.querySelector('#zenxSpecValue').value);
       send(form, button).then(function () {
-        root.querySelector('#jnsSpecName').value = '';
-        root.querySelector('#jnsSpecValue').value = '';
+        root.querySelector('#zenxSpecName').value = '';
+        root.querySelector('#zenxSpecValue').value = '';
       });
-    } else if (button.classList.contains('jns-spec-bulk')) {
+    } else if (button.classList.contains('zenx-spec-bulk')) {
       form.append('action', 'bulk_specs');
-      form.append('bulk', root.querySelector('#jnsSpecBulk').value);
-      send(form, button).then(function () { root.querySelector('#jnsSpecBulk').value = ''; });
-    } else if (button.classList.contains('jns-spec-save') || button.classList.contains('jns-spec-delete')) {
+      form.append('bulk', root.querySelector('#zenxSpecBulk').value);
+      send(form, button).then(function () { root.querySelector('#zenxSpecBulk').value = ''; });
+    } else if (button.classList.contains('zenx-spec-save') || button.classList.contains('zenx-spec-delete')) {
       var specRow = button.closest('[data-spec-id]');
       form.append('spec_id', specRow.dataset.specId);
-      if (button.classList.contains('jns-spec-delete')) {
+      if (button.classList.contains('zenx-spec-delete')) {
         if (!window.confirm('Delete this specification?')) return;
         form.append('action', 'delete_spec');
       } else {
         form.append('action', 'update_spec');
-        form.append('spec_name', specRow.querySelector('.jns-spec-name').value);
-        form.append('spec_value', specRow.querySelector('.jns-spec-value').value);
-        form.append('sort_order', specRow.querySelector('.jns-spec-sort').value);
+        form.append('spec_name', specRow.querySelector('.zenx-spec-name').value);
+        form.append('spec_value', specRow.querySelector('.zenx-spec-value').value);
+        form.append('sort_order', specRow.querySelector('.zenx-spec-sort').value);
       }
       send(form, button);
     }
