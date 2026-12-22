@@ -274,6 +274,7 @@ class ZenxProductTabsManager
     {
         $token = self::e($_SESSION['securityToken'] ?? '');
         $html = '<div id="zenxProductTabs" class="well" data-products-id="' . $productsId . '" data-security-token="' . $token . '">';
+        $html .= '<style>#zenxProductTabs{background:#fff;border:1px solid #dbe3ec;border-radius:12px;padding:16px 18px;margin:14px 0;color:#1c2733;box-shadow:0 1px 4px rgba(0,0,0,.06)}.zxmg-help{border:1px solid #dbe3ec;border-radius:12px;background:#fff;color:#1c2733;padding:12px 16px;margin:14px 0}.zxmg-help>summary{cursor:pointer;font-weight:700;font-size:16px;list-style:none}.zxmg-help>summary::-webkit-details-marker{display:none}.zxmg-help>summary:before{content:"\25B8 ";color:#2b6cb0}.zxmg-help[open]>summary:before{content:"\25BE "}.zxmg-help div{margin-top:8px}.zxmg-badge{display:inline-block;padding:3px 10px;border-radius:999px;background:#e8eef5;color:#1b3a5c;font-size:12px;font-weight:700;white-space:nowrap}.zxmg-badge.good{background:#dff2e2;color:#14532d}.zxmg-badge.warn{background:#fdf0d3;color:#713f12}.zxmg-badge.bad{background:#fbe0e0;color:#7f1d1d}.zxmg-badge.muted{background:#e5e7eb;color:#374151}.zxmg-savebar{position:sticky;bottom:0;z-index:25;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #dbe3ec;border-radius:12px;padding:13px 16px;margin-top:16px;box-shadow:0 -2px 10px rgba(0,0,0,.08);color:#1c2733}.zxmg-unsaved{display:none;font-weight:700;color:#92400e;background:#fef3c7;border-radius:999px;padding:5px 13px}.zxmg-unsaved.on{display:inline-block}body.zenx-admin-skin.zenx-dark .zxmg-help{background:#1e242e;border-color:#39434f;color:#e2e8f0}body.zenx-admin-skin.zenx-dark .zxmg-badge{background:#31435a;color:#d6e7f8}body.zenx-admin-skin.zenx-dark .zxmg-badge.good{background:#1d4028;color:#b7e4c7}body.zenx-admin-skin.zenx-dark .zxmg-badge.warn{background:#4a3a17;color:#f5dfae}body.zenx-admin-skin.zenx-dark .zxmg-badge.bad{background:#4a2222;color:#f3c2c2}body.zenx-admin-skin.zenx-dark .zxmg-badge.muted{background:#374151;color:#e5e7eb}body.zenx-admin-skin.zenx-dark .zxmg-savebar{background:#232b36;border-color:#39434f;color:#e2e8f0}body.zenx-admin-skin.zenx-dark .zxmg-unsaved{color:#fde68a;background:#4a3a17}body.zenx-admin-skin.zenx-dark #zenxProductTabs{background:#1e242e;border-color:#39434f;color:#e2e8f0}body.zenx-admin-skin.zenx-dark #zenxProductTabs .form-control{background:#232b36;color:#dde3ea;border-color:#3a4452}body.zenx-admin-skin.zenx-dark #zenxProductTabs .help-block,body.zenx-admin-skin.zenx-dark #zenxProductTabs .text-muted{color:#aeb9c6}body.zenx-admin-skin.zenx-dark #zenxProductTabs .table>tbody>tr>td,body.zenx-admin-skin.zenx-dark #zenxProductTabs .table>thead>tr>th{border-color:#333c48}</style>';
         $html .= '<h4 style="margin-top:0">Product Resources &amp; Specifications</h4>';
         $html .= '<p class="help-block">These appear in the Product Resources and Specifications tabs on the product page. Changes here save immediately; you do not need to save the whole product. Existing legacy PDFs (file 1–4) are listed read-only below and keep showing in the Product Resources tab.</p>';
         $html .= '<div class="zenx-tabs-message" role="status" aria-live="polite"></div>';
@@ -304,7 +305,7 @@ class ZenxProductTabsManager
 
     public static function renderLists(int $productsId): string
     {
-        $html = '<h5>Product Resources (PDFs)</h5>';
+        $html = '<h5>Product Resources (PDFs) <span class="zxmg-badge">' . (count(self::legacyDocuments($productsId)) + count(self::documents($productsId))) . '</span></h5>';
         $legacy = self::legacyDocuments($productsId);
         $docs = self::documents($productsId);
         if (!$legacy && !$docs) {
@@ -313,9 +314,9 @@ class ZenxProductTabsManager
             $html .= '<div class="table-responsive"><table class="table table-condensed table-striped"><thead><tr>';
             $html .= '<th>Title</th><th>File</th><th style="width:6rem">Sort</th><th>Show</th><th>Actions</th></tr></thead><tbody>';
             foreach ($legacy as $row) {
-                $html .= '<tr><td>' . self::e($row['title']) . ' <span class="label label-default">existing</span></td>';
-                $html .= '<td><a href="' . self::e($row['url']) . '" target="_blank" rel="noopener">View PDF</a><br><span class="small text-muted">' . self::e($row['file']) . ($row['exists'] ? '' : ' (file missing)') . '</span></td>';
-                $html .= '<td>' . (int)$row['slot'] . '</td><td>Yes</td><td><span class="small text-muted">Legacy file ' . (int)$row['slot'] . '</span></td></tr>';
+                $html .= '<tr><td>' . self::e($row['title']) . ' <span class="zxmg-badge muted">existing</span></td>';
+                $html .= '<td><a href="' . self::e($row['url']) . '" target="_blank" rel="noopener">View PDF</a><br><span class="small text-muted">' . self::e($row['file']) . ($row['exists'] ? '' : ' <span class="zxmg-badge bad">file missing</span>') . '</span></td>';
+                $html .= '<td>' . (int)$row['slot'] . '</td><td><span class="zxmg-badge good">Shown</span></td><td><span class="small text-muted">Legacy file ' . (int)$row['slot'] . '</span></td></tr>';
             }
             foreach ($docs as $row) {
                 $id = (int)$row['id'];
@@ -326,13 +327,13 @@ class ZenxProductTabsManager
                 if (!empty($row['file_size'])) $html .= '<br><span class="small text-muted">' . number_format((int)$row['file_size'] / 1048576, 2) . ' MB</span>';
                 $html .= '</td>';
                 $html .= '<td><input class="form-control zenx-doc-sort" type="number" step="1" value="' . (int)$row['sort_order'] . '"></td>';
-                $html .= '<td><label><input class="zenx-doc-status" type="checkbox" value="1"' . ((int)$row['status'] ? ' checked' : '') . '> Show</label></td>';
+                $html .= '<td><label><input class="zenx-doc-status" type="checkbox" value="1"' . ((int)$row['status'] ? ' checked' : '') . '> Show</label> <span class="zxmg-badge ' . ((int)$row['status'] ? 'good' : 'muted') . '">' . ((int)$row['status'] ? 'Shown' : 'Hidden') . '</span></td>';
                 $html .= '<td><button type="button" class="btn btn-xs btn-primary zenx-doc-save">Save</button> ';
                 $html .= '<button type="button" class="btn btn-xs btn-danger zenx-doc-delete">Delete</button></td></tr>';
             }
             $html .= '</tbody></table></div>';
         }
-        $html .= '<h5 style="margin-top:1.5rem">Specifications</h5>';
+        $html .= '<h5 style="margin-top:1.5rem">Specifications <span class="zxmg-badge">' . count(self::specifications($productsId)) . '</span></h5>';
         $specs = self::specifications($productsId);
         if (!$specs) {
             $html .= '<p class="text-muted">No structured specifications yet. Brand, model, weight, and dimensions still show automatically when present.</p>';

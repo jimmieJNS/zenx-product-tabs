@@ -42,3 +42,7 @@ v1.0.2 ships under the new plugin folder `ZenxProductTabs` (earlier releases use
 ## License
 
 GNU General Public License v2.0. See LICENSE.
+
+## v1.0.4 (2026-12-21)
+
+admin layout cleanup — product-edit panel as a card, status/count badges, dark-mode readable panel. Layout only — no settings, data or behavior changes.
