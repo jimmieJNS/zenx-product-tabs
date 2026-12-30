@@ -14,7 +14,7 @@ are also read from `product_documents/` (v1.0.3; previously
 ## Install
 
 1. Copy `ZenxProductTabs` into `zc_plugins/` so the plugin lives at
-   `zc_plugins/ZenxProductTabs/v1.0.5/`.
+   `zc_plugins/ZenxProductTabs/v1.0.6/`.
 2. Admin > Modules > Plugin Manager > install **zenX Product Tabs**.
 3. Edit a product in admin to add PDFs and specification rows; changes
    save immediately from the product edit page.
@@ -42,3 +42,8 @@ admin layout cleanup — product-edit panel as a card, status/count badges, dark
 ## v1.0.5 (2026-12-23)
 
 Zen Cart 2.0.0-2.2.3 compatibility: manifest widened; installer already used direct SQL only.
+
+
+## v1.0.6 (2026-12-30)
+
+- Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.

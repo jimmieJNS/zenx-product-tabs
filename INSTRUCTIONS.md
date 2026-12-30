@@ -50,3 +50,8 @@ admin layout cleanup — product-edit panel as a card, status/count badges, dark
 ## v1.0.5 (2026-12-23)
 
 Zen Cart 2.0.0-2.2.3 compatibility: manifest widened; installer already used direct SQL only.
+
+
+## v1.0.6 (2026-12-30)
+
+- Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.

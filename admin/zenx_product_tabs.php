@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && !is_file('includes/application_top.php')) { die('Illegal Access'); }
 /** Authenticated JSON endpoint for the zenX product PDFs/specifications manager. */
 require 'includes/application_top.php';
 require_once __DIR__ . '/includes/classes/ZenxProductTabsManager.php';
