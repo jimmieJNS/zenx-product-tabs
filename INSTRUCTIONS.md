@@ -46,3 +46,7 @@ GNU General Public License v2.0. See LICENSE.
 ## v1.0.4 (2026-12-21)
 
 admin layout cleanup — product-edit panel as a card, status/count badges, dark-mode readable panel. Layout only — no settings, data or behavior changes.
+
+## v1.0.5 (2026-12-23)
+
+Zen Cart 2.0.0-2.2.3 compatibility: manifest widened; installer already used direct SQL only.

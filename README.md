@@ -1,5 +1,5 @@
-# zenX Product Tabs v1.0.4
-Product-page tabs for Zen Cart 2.2.x: Description, Reviews, Product
+# zenX Product Tabs v1.0.5
+Product-page tabs for Zen Cart 2.0.0 through 2.2.3: Description, Reviews, Product
 Resources (multiple PDF uploads per product) and Specifications
 (structured name/value rows), managed from the admin product edit page.
 
@@ -14,7 +14,7 @@ are also read from `product_documents/` (v1.0.3; previously
 ## Install
 
 1. Copy `ZenxProductTabs` into `zc_plugins/` so the plugin lives at
-   `zc_plugins/ZenxProductTabs/v1.0.4/`.
+   `zc_plugins/ZenxProductTabs/v1.0.5/`.
 2. Admin > Modules > Plugin Manager > install **zenX Product Tabs**.
 3. Edit a product in admin to add PDFs and specification rows; changes
    save immediately from the product edit page.
@@ -38,3 +38,7 @@ GNU General Public License v2.0. See LICENSE.
 ## v1.0.4 (2026-12-21)
 
 admin layout cleanup — product-edit panel as a card, status/count badges, dark-mode readable panel. Layout only — no settings, data or behavior changes.
+
+## v1.0.5 (2026-12-23)
+
+Zen Cart 2.0.0-2.2.3 compatibility: manifest widened; installer already used direct SQL only.
